@@ -1,0 +1,20 @@
+# env
+.env
+
+# source docs and vector store
+data/*
+!data/.gitkeep
+storage/*
+!storage/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+#Claude
+CLAUDE.md
