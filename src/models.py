@@ -9,5 +9,5 @@ class Chunk:
     source: str
     score: float = 0.0
 
-def make_id(source: str, index: str) -> str:
+def make_id(source: str, index: int) -> str:
     return f"{source}::{index}"

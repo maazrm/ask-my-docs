@@ -7,6 +7,9 @@ data/*
 storage/*
 !storage/.gitkeep
 
+# throwaway diagnostic scripts
+scratch_*.py
+
 # Python
 __pycache__/
 *.py[cod]

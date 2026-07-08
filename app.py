@@ -3,7 +3,7 @@ load_dotenv()
 
 from src.config import config
 from src.ingest import load_documents, chunk_documents, build_index
-from src.retrieve import VectorRetriever
+from src.retrieve import VectorRetriever, HybridRetriever
 from src.pipeline import RagPipeline
 
 def main():
@@ -12,7 +12,7 @@ def main():
     count = build_index(chunks)
     print(f"Index ready — {count} chunks")
 
-    pipeline = RagPipeline(retriever=VectorRetriever())
+    pipeline = RagPipeline(retriever=HybridRetriever())
 
     question = input("\nAsk a question:")
 
