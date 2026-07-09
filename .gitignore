@@ -10,6 +10,10 @@ storage/*
 # throwaway diagnostic scripts
 scratch_*.py
 
+# personal notes — local only, keep off GitHub
+docs/
+project1-context.md
+
 # Python
 __pycache__/
 *.py[cod]
