@@ -7,46 +7,38 @@ from openai import OpenAI
 from src.config import config
 from src.models import Chunk, make_id
 
-def load_documents(data_dir: str) -> list[tuple[str, str]]:
+#docling
+from docling.document_converter import DocumentConverter
+from docling.chunking import HybridChunker
+
+def load_documents(data_dir: str) -> list[tuple[str, object]]:
+    converter = DocumentConverter()
     results = []
     for file in Path(data_dir).iterdir():
         if not file.is_file():
             continue
-
-        source = file.name
-        suffix = file.suffix
-        if suffix in [".txt", ".md"]:
-            text = file.read_text(encoding="utf-8")
-            results.append((source, text))
-            print(f"Loaded: {file.name}")
-        elif suffix == ".pdf":
-            reader = PdfReader(file)
-            text = ""
-            for page in reader.pages:
-                text += (page.extract_text() or "").encode("utf-8", "surrogatepass").decode("utf-8", "ignore")
-            results.append((source, text))
+        if file.suffix in (".pdf", ".md", ".txt"):
+            doc = converter.convert(str(file)).document
+            results.append((file.name, doc))
             print(f"Loaded: {file.name}")
     return results
 
-def chunk_documents(documents: list[tuple[str, str]]) -> list[Chunk]:
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size = config.chunk_size,
-        chunk_overlap = config.chunk_overlap
-    )
+
+def chunk_documents(documents: list[tuple[str, object]]) -> list[Chunk]:
+    chunker = HybridChunker(max_tokens = config.chunk_max_tokens)
     chunks = []
-
-    for source, text in documents:
-        pieces = splitter.split_text(text)
-
-        for index, piece in enumerate(pieces):
+    for source, doc in documents:
+        for i, ch in enumerate(chunker.chunk(dl_doc=doc)):
+            text = chunker.contextualize(chunk = ch)
             chunk = Chunk(
-                id = make_id(source, index),
-                text = piece,
-                source= source
+                id = make_id(source, i),
+                text = text,
+                source = source
             )
             chunks.append(chunk)
     print(f"Created {len(chunks)} chunks from {len(documents)} documents")
     return chunks
+
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     # create OpenAI client

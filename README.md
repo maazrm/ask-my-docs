@@ -7,7 +7,8 @@ Reciprocal Rank Fusion.
 ## What it does
 
 Drop PDF, TXT, or Markdown files into `data/`, run ingestion once, then ask
-questions in plain English. The pipeline chunks your documents, embeds them with
+questions in plain English. The pipeline parses your documents with Docling into
+structure-aware chunks (keeping prose and tables intact), embeds them with
 OpenAI, and stores the vectors in a local ChromaDB collection. For each query it
 runs two retrievers, a vector retriever for meaning and a BM25 retriever for
 exact terms, merges their rankings with Reciprocal Rank Fusion, and generates a
@@ -54,6 +55,20 @@ python -m src.ingest
 python app.py
 ```
 
+## Parsing and chunking
+
+Ingestion uses Docling instead of a plain PDF-to-text read. `DocumentConverter`
+parses each file into a structured document (headings, paragraphs, code blocks,
+and tables reconstructed with the TableFormer model), and `HybridChunker` cuts on
+those structural boundaries before trimming to a token budget. Each chunk is
+stored as its heading-enriched form (`chunker.contextualize`), so a chunk carries
+the section it came from.
+
+This matters because character-based chunking cut blindly at a fixed width, which
+buried a definition sentence inside a code block and split table values from their
+labels. Structure-aware chunking keeps a prose note as its own chunk and a table
+together.
+
 ## Retrieval design
 
 The pipeline takes any object that satisfies the `Retriever` protocol
@@ -85,7 +100,7 @@ ask-my-docs/
 ├── src/
 │   ├── config.py          # frozen dataclass, all knobs in one place
 │   ├── models.py          # Chunk dataclass + make_id helper
-│   ├── ingest.py          # load, chunk, embed, persist
+│   ├── ingest.py          # parse (Docling), chunk (HybridChunker), embed, persist
 │   ├── retrieve.py        # Retriever protocol, VectorRetriever, BM25Retriever,
 │   │                      # HybridRetriever, reciprocal_rank_fusion
 │   ├── generate.py        # strict grounded generation
@@ -112,20 +127,30 @@ sees. Retrieval on that query is fixed and measurable.
 See `docs/project2-writeup.md` for the full before-and-after, including the three
 problems hit along the way and how each was diagnosed.
 
-## Known limitation, and what comes next
+## What the Docling mini-rung fixed
 
-Some answers still fail because of chunk boundaries, not retrieval. The
-`all-MiniLM-L6-v2` definition and the BLEU4 score both sit inside chunks that mix
-a useful sentence with unrelated code or split a value from its label. The model
-is now handed the right chunk but can miss the answer buried inside it.
+Project 2 fixed retrieval on `all-MiniLM-L6-v2` but the answer still failed,
+because the definition sentence was buried in a code-heavy chunk. Switching
+ingestion to Docling put that sentence in its own clean prose chunk, and the query
+now answers end to end. Only `ingest.py` and `config.py` changed; retrieval,
+generation, and the pipeline were untouched.
 
-This is a chunking problem, and it is the target of the next step: re-parsing the
-PDFs with Docling so chunks respect document structure instead of cutting at a
-fixed character count.
+The BLEU4 query improved too. The value now lands in one chunk with its table
+instead of being split off, so the model correctly describes the score instead of
+guessing. Recovering the exact number is still limited by how the table
+linearizes, which is left as a known limitation.
+
+## Known limitation
+
+Docling keeps a table in a single chunk, but its default table serialization can
+flatten a dense numeric grid into a hard-to-read line, so a specific cell value
+(like the exact BLEU-4GRAM figure) may not be cleanly extractable. A Markdown
+table serializer or a reranking step is the likely path to recovering those.
 
 ## Part of a 5-project ladder
 
-This repo is rung 2 of a five-project ladder toward a production RAG system. Each
-rung adds one capability (hybrid search, reranking, citations, evaluation) by
+This repo is on rung 2 of a five-project ladder toward a production RAG system.
+Each rung adds one capability (hybrid search, reranking, citations, evaluation) by
 swapping a single argument, without touching `pipeline.py`. Project 1 built the
-architecture; Project 2 added hybrid retrieval.
+architecture, Project 2 added hybrid retrieval, and a mini-rung (v2.1) replaced the
+PDF parsing with Docling for structure-aware chunks.

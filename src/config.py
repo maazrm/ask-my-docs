@@ -7,6 +7,7 @@ load_dotenv()
 class Config:
     chunk_size: int = 800
     chunk_overlap: int = 120
+    chunk_max_tokens: int = 512
     embedding_model: str = "text-embedding-3-small"
     llm_model: str = "gpt-4o-mini"
     top_k: int = 5
